@@ -1,0 +1,9 @@
+# Secrets & local environment — NEVER commit!
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db

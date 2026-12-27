@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bảo tàng Chứng tích Chiến tranh — Hướng dẫn viên AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="dark">
+  <div class="app-shell">
+    <!-- Mobile backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18M4 18h16M6 18V9M10 18V9M14 18V9M18 18V9M3 9l9-5 9 5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Chứng tích Chiến tranh</h1>
+          <p>AI Tour Guide</p>
+        </div>
+      </div>
+
+      <button id="newChatBtn" class="btn-new-chat" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Cuộc trò chuyện mới</span>
+      </button>
+
+      <!-- View switcher -->
+      <div class="nav-tabs" role="tablist">
+        <button id="tabChatBtn" class="nav-tab active" type="button" data-view="chat">Trò chuyện</button>
+        <button id="tabCatalogBtn" class="nav-tab" type="button" data-view="catalog">Kho hiện vật</button>
+      </div>
+
+      <!-- Floor filter -->
+      <div class="sidebar-section">
+        <div class="section-label">Khu vực</div>
+        <div id="floorList" class="floor-list">
+          <button class="floor-btn active" type="button" data-floor="all">
+            <span>Tất cả khu vực</span>
+            <span class="badge" id="countAll">166</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="sidebar-section">
+        <div class="section-label">Tùy chọn</div>
+
+        <label class="control-row" for="languageSelect">
+          <span>Ngôn ngữ</span>
+          <select id="languageSelect" class="mini-select">
+            <option value="auto" selected>Tự động</option>
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+
+        <label class="toggle-row" for="webSearchToggle">
+          <div>
+            <div class="toggle-title">Mở rộng kiến thức &amp; Web</div>
+            <div class="toggle-sub">So sánh lịch sử, địa chỉ, giá vé</div>
+          </div>
+          <input id="webSearchToggle" type="checkbox" class="switch-input" checked />
+        </label>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="openSettingsBtn" class="settings-btn" type="button">
+          <span id="apiStatusDot" class="status-dot status-warn"></span>
+          <span id="apiStatusText" class="settings-label">Cài đặt API Key</span>
+          <svg class="icon-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggleBtn" class="icon-btn mobile-only" type="button" aria-label="Mở menu">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="topbar-meta">
+            <span class="topbar-title" id="topbarTitle">Hướng dẫn viên ảo</span>
+            <span class="topbar-sep">·</span>
+            <span class="topbar-sub" id="topbarSub">Tất cả khu vực · 166 tư liệu</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="themeToggleBtn" class="icon-btn" type="button" title="Chuyển giao diện Sáng / Tối" aria-label="Đổi giao diện">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+          <button id="topbarSettingsBtn" class="icon-btn" type="button" title="Cài đặt API Key" aria-label="Cài đặt API Key">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- API Key Notice Bar -->
+      <div id="apiBanner" class="api-banner hidden">
+        <span>Chưa cấu hình <strong>GEMINI_API_KEY</strong>. Dán API Key từ Google AI Studio để bắt đầu.</span>
+        <button id="bannerConfigBtn" class="btn-banner" type="button">Nhập API Key</button>
+      </div>
+
+      <!-- VIEW 1: Chat View -->
+      <section id="chatView" class="view-panel active">
+        <div id="chatScroll" class="chat-scroll">
+          <!-- Minimalist Welcome Screen -->
+          <div id="welcomeScreen" class="welcome-screen">
+            <div class="welcome-eyebrow">Bảo tàng Chứng tích Chiến tranh · TP. Hồ Chí Minh</div>
+            <h2>Tôi có thể giúp gì cho chuyến tham quan của bạn?</h2>
+            <p class="welcome-desc">
+              Hỏi về hiện vật và câu chuyện lịch sử qua 166 tư liệu trưng bày, gửi ảnh chụp thực tế để nhận diện hiện vật, hoặc tra cứu giờ mở cửa và giá vé mới nhất.
+            </p>
+
+            <div class="suggestion-grid" id="suggestionGrid">
+              <button class="suggestion-chip" type="button" data-q="Tầng 2 đang trưng bày những loại vũ khí tiêu biểu nào?">
+                <span class="chip-kicker">Tầng 2 · Vũ khí</span>
+                <span class="chip-text">Những loại vũ khí tiêu biểu đang được trưng bày</span>
+              </button>
+              <button class="suggestion-chip" type="button" data-q="Kể cho tôi về chuyên đề Hậu quả chất độc da cam ở Tầng 1 và những con số thống kê nổi bật.">
+                <span class="chip-kicker">Tầng 1 · Tư liệu</span>
+                <span class="chip-text">Chuyên đề Hậu quả chất độc da cam &amp; số liệu nổi bật</span>
+              </button>
+              <button class="suggestion-chip" type="button" data-q="Triển lãm ảnh Hồi niệm (Requiem) do ai tổ chức và có ý nghĩa gì?">
+                <span class="chip-kicker">Triển lãm · Hồi niệm</span>
+                <span class="chip-text">Nguồn gốc và ý nghĩa bộ sưu tập ảnh Requiem</span>
+              </button>
+              <button class="suggestion-chip" type="button" data-q="Cho tôi biết địa chỉ, giờ mở cửa và giá vé Bảo tàng Chứng tích Chiến tranh hiện nay.">
+                <span class="chip-kicker">Thông tin thực tế · Web</span>
+                <span class="chip-text">Địa chỉ, giờ mở cửa và giá vé tham quan hiện nay</span>
+              </button>
+              <button class="suggestion-chip" type="button" data-q="Gợi ý cho tôi lộ trình tham quan các tầng trong khoảng 2 tiếng.">
+                <span class="chip-kicker">Lộ trình</span>
+                <span class="chip-text">Gợi ý hành trình khám phá bảo tàng trong 2 tiếng</span>
+              </button>
+              <button class="suggestion-chip" type="button" data-q="Tell me about the 1954 Geneva Agreements and Law 10/59 exhibits.">
+                <span class="chip-kicker">English · History</span>
+                <span class="chip-text">The 1954 Geneva Agreements &amp; Law 10/59 exhibits</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Messages container -->
+          <div id="messagesList" class="messages-list"></div>
+        </div>
+
+        <!-- Minimal Floating Composer -->
+        <div class="composer-wrap">
+          <div id="imagePreviewBar" class="image-preview-bar hidden">
+            <img id="imagePreviewThumb" src="" alt="Ảnh hiện vật đính kèm" />
+            <div class="preview-meta">
+              <div id="imagePreviewName" class="preview-name">photo.jpg</div>
+              <div class="preview-hint">Nhận diện 2 tầng: đọc bảng chú thích &amp; đối chiếu hiện vật</div>
+            </div>
+            <button id="removeImageBtn" class="icon-btn-sm" type="button" title="Bỏ ảnh" aria-label="Bỏ ảnh">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <form id="chatForm" class="composer-box">
+            <input id="imageInput" type="file" accept="image/*" class="hidden" />
+            <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+
+            <button id="uploadImgBtn" class="composer-tool-btn" type="button" title="Tải ảnh hiện vật (hoặc dán Ctrl+V)" aria-label="Tải ảnh hiện vật">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
+              </svg>
+            </button>
+            <button id="cameraImgBtn" class="composer-tool-btn mobile-only" type="button" title="Chụp ảnh hiện vật" aria-label="Chụp ảnh">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+              </svg>
+            </button>
+
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="Hỏi về hiện vật, sự kiện lịch sử hoặc gửi ảnh chụp..."
+              autocomplete="off"
+            ></textarea>
+
+            <button id="sendBtn" class="send-btn" type="submit" title="Gửi câu hỏi" aria-label="Gửi">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7"/>
+              </svg>
+            </button>
+          </form>
+          <div class="composer-footnote">
+            Hỗ trợ kéo thả hoặc dán ảnh (Ctrl+V) trực tiếp vào khung chat
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Exhibit Catalog Explorer -->
+      <section id="catalogView" class="view-panel">
+        <div class="catalog-header">
+          <div class="search-wrap">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input id="catalogSearchInput" type="search" placeholder="Tìm hiện vật, nhân vật, vũ khí, sự kiện..." />
+          </div>
+          <span id="catalogCountLabel" class="catalog-count">166 mục</span>
+        </div>
+        <div id="catalogGrid" class="catalog-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">Cấu hình Gemini API</h3>
+        <button id="closeSettingsBtn" class="icon-btn-sm" type="button" aria-label="Đóng">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Dán API Key miễn phí từ <a href="https://aistudio.google.com/" target="_blank" rel="noopener">Google AI Studio</a>. Khóa được lưu cục bộ vào file <code>.env</code>.
+        </p>
+
+        <label class="field-label" for="apiKeyInput">Gemini API Key</label>
+        <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." autocomplete="off" />
+
+        <label class="field-label" for="modelInput">Model Gemini</label>
+        <select id="modelInput" class="text-input">
+          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite — Siêu nhanh (~1 giây, khuyên dùng)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite — Nhanh, cân bằng</option>
+          <option value="gemini-3.5-flash">gemini-3.5-flash — Chi tiết hơn (có thể chậm giờ cao điểm)</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen — Suy luận sâu hơn</option>
+        </select>
+
+        <div id="settingsMsg" class="settings-msg hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelSettingsBtn" class="btn-secondary" type="button">Đóng</button>
+        <button id="saveSettingsBtn" class="btn-primary" type="button">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exhibit Detail Lightbox Modal -->
+  <div id="exhibitModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <div id="exModalFloor" class="ex-modal-floor">Tầng 2</div>
+          <h3 id="exModalTitle">Chi tiết hiện vật</h3>
+        </div>
+        <button id="closeExModalBtn" class="icon-btn-sm" type="button" aria-label="Đóng">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body ex-modal-body">
+        <div id="exModalImgWrap" class="ex-modal-img-wrap">
+          <img id="exModalImg" src="" alt="Ảnh tư liệu" />
+        </div>
+        <div id="exModalContent" class="ex-modal-content"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="closeExModalBtn2" class="btn-secondary" type="button">Đóng</button>
+        <button id="askAboutExBtn" class="btn-primary" type="button">Hỏi hướng dẫn viên về mục này</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
