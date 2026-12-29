@@ -23,14 +23,14 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1>Chứng tích Chiến tranh</h1>
-          <p>AI Tour Guide</p>
+          <h1 id="brandTitle">Chứng tích Chiến tranh</h1>
+          <p id="brandSub">Hướng dẫn viên AI</p>
         </div>
       </div>
 
       <button id="newChatBtn" class="btn-new-chat" type="button">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span>Cuộc trò chuyện mới</span>
+        <span id="newChatLabel">Cuộc trò chuyện mới</span>
       </button>
 
       <!-- View switcher -->
@@ -41,7 +41,7 @@
 
       <!-- Floor filter -->
       <div class="sidebar-section">
-        <div class="section-label">Khu vực</div>
+        <div id="labelAreas" class="section-label">Khu vực</div>
         <div id="floorList" class="floor-list">
           <button class="floor-btn active" type="button" data-floor="all">
             <span>Tất cả khu vực</span>
@@ -52,10 +52,10 @@
 
       <!-- Controls -->
       <div class="sidebar-section">
-        <div class="section-label">Tùy chọn</div>
+        <div id="labelOptions" class="section-label">Tùy chọn</div>
 
         <label class="control-row" for="languageSelect">
-          <span>Ngôn ngữ</span>
+          <span id="labelLanguage">Ngôn ngữ</span>
           <select id="languageSelect" class="mini-select">
             <option value="auto" selected>Tự động</option>
             <option value="vi">Tiếng Việt</option>
@@ -65,8 +65,8 @@
 
         <label class="toggle-row" for="webSearchToggle">
           <div>
-            <div class="toggle-title">Mở rộng kiến thức &amp; Web</div>
-            <div class="toggle-sub">So sánh lịch sử, địa chỉ, giá vé</div>
+            <div id="labelWebTitle" class="toggle-title">Mở rộng kiến thức &amp; Web</div>
+            <div id="labelWebSub" class="toggle-sub">So sánh lịch sử, địa chỉ, giá vé</div>
           </div>
           <input id="webSearchToggle" type="checkbox" class="switch-input" checked />
         </label>
@@ -123,38 +123,13 @@
         <div id="chatScroll" class="chat-scroll">
           <!-- Minimalist Welcome Screen -->
           <div id="welcomeScreen" class="welcome-screen">
-            <div class="welcome-eyebrow">Bảo tàng Chứng tích Chiến tranh · TP. Hồ Chí Minh</div>
-            <h2>Tôi có thể giúp gì cho chuyến tham quan của bạn?</h2>
-            <p class="welcome-desc">
+            <div id="welcomeEyebrow" class="welcome-eyebrow">Bảo tàng Chứng tích Chiến tranh · TP. Hồ Chí Minh</div>
+            <h2 id="welcomeHeading">Tôi có thể giúp gì cho chuyến tham quan của bạn?</h2>
+            <p id="welcomeDesc" class="welcome-desc">
               Hỏi về hiện vật và câu chuyện lịch sử qua 166 tư liệu trưng bày, gửi ảnh chụp thực tế để nhận diện hiện vật, hoặc tra cứu giờ mở cửa và giá vé mới nhất.
             </p>
 
-            <div class="suggestion-grid" id="suggestionGrid">
-              <button class="suggestion-chip" type="button" data-q="Tầng 2 đang trưng bày những loại vũ khí tiêu biểu nào?">
-                <span class="chip-kicker">Tầng 2 · Vũ khí</span>
-                <span class="chip-text">Những loại vũ khí tiêu biểu đang được trưng bày</span>
-              </button>
-              <button class="suggestion-chip" type="button" data-q="Kể cho tôi về chuyên đề Hậu quả chất độc da cam ở Tầng 1 và những con số thống kê nổi bật.">
-                <span class="chip-kicker">Tầng 1 · Tư liệu</span>
-                <span class="chip-text">Chuyên đề Hậu quả chất độc da cam &amp; số liệu nổi bật</span>
-              </button>
-              <button class="suggestion-chip" type="button" data-q="Triển lãm ảnh Hồi niệm (Requiem) do ai tổ chức và có ý nghĩa gì?">
-                <span class="chip-kicker">Triển lãm · Hồi niệm</span>
-                <span class="chip-text">Nguồn gốc và ý nghĩa bộ sưu tập ảnh Requiem</span>
-              </button>
-              <button class="suggestion-chip" type="button" data-q="Cho tôi biết địa chỉ, giờ mở cửa và giá vé Bảo tàng Chứng tích Chiến tranh hiện nay.">
-                <span class="chip-kicker">Thông tin thực tế · Web</span>
-                <span class="chip-text">Địa chỉ, giờ mở cửa và giá vé tham quan hiện nay</span>
-              </button>
-              <button class="suggestion-chip" type="button" data-q="Gợi ý cho tôi lộ trình tham quan các tầng trong khoảng 2 tiếng.">
-                <span class="chip-kicker">Lộ trình</span>
-                <span class="chip-text">Gợi ý hành trình khám phá bảo tàng trong 2 tiếng</span>
-              </button>
-              <button class="suggestion-chip" type="button" data-q="Tell me about the 1954 Geneva Agreements and Law 10/59 exhibits.">
-                <span class="chip-kicker">English · History</span>
-                <span class="chip-text">The 1954 Geneva Agreements &amp; Law 10/59 exhibits</span>
-              </button>
-            </div>
+            <div class="suggestion-grid" id="suggestionGrid"></div>
           </div>
 
           <!-- Messages container -->
@@ -167,7 +142,7 @@
             <img id="imagePreviewThumb" src="" alt="Ảnh hiện vật đính kèm" />
             <div class="preview-meta">
               <div id="imagePreviewName" class="preview-name">photo.jpg</div>
-              <div class="preview-hint">Nhận diện 2 tầng: đọc bảng chú thích &amp; đối chiếu hiện vật</div>
+              <div id="previewHint" class="preview-hint">Nhận diện 2 tầng: đọc bảng chú thích &amp; đối chiếu hiện vật</div>
             </div>
             <button id="removeImageBtn" class="icon-btn-sm" type="button" title="Bỏ ảnh" aria-label="Bỏ ảnh">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -202,7 +177,7 @@
               </svg>
             </button>
           </form>
-          <div class="composer-footnote">
+          <div id="composerFootnote" class="composer-footnote">
             Hỗ trợ kéo thả hoặc dán ảnh (Ctrl+V) trực tiếp vào khung chat
           </div>
         </div>

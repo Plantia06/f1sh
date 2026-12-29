@@ -1,25 +1,200 @@
 /* Museum Tour Guide Web App — Client Controller */
+const I18N = {
+  vi: {
+    pageTitle: "Bảo tàng Chứng tích Chiến tranh — Hướng dẫn viên AI",
+    brandTitle: "Chứng tích Chiến tranh",
+    brandSub: "Hướng dẫn viên AI",
+    newChat: "Cuộc trò chuyện mới",
+    tabChat: "Trò chuyện",
+    tabCatalog: "Kho hiện vật",
+    areas: "Khu vực",
+    allAreas: "Tất cả khu vực",
+    options: "Tùy chọn",
+    language: "Ngôn ngữ",
+    autoOption: "Tự động",
+    webTitle: "Mở rộng kiến thức & Web",
+    webSub: "So sánh lịch sử, địa chỉ, giá vé",
+    topbarChat: "Hướng dẫn viên ảo",
+    topbarCatalog: "Kho hiện vật",
+    exhibitsWord: "tư liệu",
+    photosWord: "ảnh",
+    itemsUnit: "mục",
+    welcomeEyebrow: "Bảo tàng Chứng tích Chiến tranh · TP. Hồ Chí Minh",
+    welcomeHeading: "Tôi có thể giúp gì cho chuyến tham quan của bạn?",
+    welcomeDesc:
+      "Hỏi về hiện vật và câu chuyện lịch sử qua 166 tư liệu trưng bày, gửi ảnh chụp thực tế để nhận diện hiện vật, hoặc tra cứu giờ mở cửa và giá vé mới nhất.",
+    inputPlaceholder: "Hỏi về hiện vật, sự kiện lịch sử hoặc gửi ảnh chụp...",
+    footnote: "Hỗ trợ kéo thả hoặc dán ảnh (Ctrl+V) trực tiếp vào khung chat",
+    previewHint: "Nhận diện 2 tầng: đọc bảng chú thích & đối chiếu hiện vật",
+    catalogPlaceholder: "Tìm hiện vật, nhân vật, vũ khí, sự kiện...",
+    catalogEmpty: "Không tìm thấy hiện vật phù hợp.",
+    modeMuseum: "Tư liệu bảo tàng",
+    modeWeb: "Tư liệu bảo tàng · Web",
+    modeVision: "Nhận diện ảnh 2 tầng",
+    listenBtn: "Nghe thuyết minh",
+    stopBtn: "Dừng đọc",
+    statusVision: "Đang phân tích hình ảnh và đối chiếu kho hiện vật...",
+    statusText: "Đang tra cứu tư liệu...",
+    refExhibits: "Tư liệu hiện vật tham chiếu",
+    refWeb: "Nguồn thông tin từ Web",
+    defaultImgPrompt: "Nhận diện hiện vật trong ảnh này giúp tôi",
+    modalClose: "Đóng",
+    modalAsk: "Hỏi hướng dẫn viên về mục này",
+    settingsTitle: "Cấu hình Gemini API",
+    saveSettings: "Lưu cấu hình",
+    apiReady: (m) => `Gemini sẵn sàng (${m})`,
+    apiMissing: "Chưa nhập Gemini API Key",
+    askExhibitPrompt: (ex) =>
+      `Hãy thuyết minh chi tiết cho tôi về hiện vật "${ex.title_vi}" (Mã ${ex.id} ở ${ex.floor_vi}).`,
+    suggestions: [
+      {
+        kicker: "Tầng 2 · Vũ khí",
+        text: "Những loại vũ khí tiêu biểu đang được trưng bày",
+        q: "Tầng 2 đang trưng bày những loại vũ khí tiêu biểu nào?",
+      },
+      {
+        kicker: "Tầng 1 · Tư liệu",
+        text: "Chuyên đề Hậu quả chất độc da cam & số liệu nổi bật",
+        q: "Kể cho tôi về chuyên đề Hậu quả chất độc da cam ở Tầng 1 và những con số thống kê nổi bật.",
+      },
+      {
+        kicker: "Triển lãm · Hồi niệm",
+        text: "Nguồn gốc và ý nghĩa bộ sưu tập ảnh Requiem",
+        q: "Triển lãm ảnh Hồi niệm (Requiem) do ai tổ chức và có ý nghĩa gì?",
+      },
+      {
+        kicker: "Thông tin thực tế · Web",
+        text: "Địa chỉ, giờ mở cửa và giá vé tham quan hiện nay",
+        q: "Cho tôi biết địa chỉ, giờ mở cửa và giá vé Bảo tàng Chứng tích Chiến tranh hiện nay.",
+      },
+      {
+        kicker: "Lộ trình",
+        text: "Gợi ý hành trình khám phá bảo tàng trong 2 tiếng",
+        q: "Gợi ý cho tôi lộ trình tham quan các tầng trong khoảng 2 tiếng.",
+      },
+      {
+        kicker: "Tầng 2 · Lịch sử",
+        text: "Hiệp định Giơ-ne-vơ 1954 và Luật 10/59",
+        q: "Kể cho tôi về Hiệp định Giơ-ne-vơ 1954 và Luật 10/59 được trưng bày ở Tầng 2.",
+      },
+    ],
+  },
+  en: {
+    pageTitle: "War Remnants Museum — AI Tour Guide",
+    brandTitle: "War Remnants Museum",
+    brandSub: "AI Tour Guide",
+    newChat: "New conversation",
+    tabChat: "Chat",
+    tabCatalog: "Exhibits",
+    areas: "Exhibition Areas",
+    allAreas: "All areas",
+    options: "Options",
+    language: "Language",
+    autoOption: "Auto",
+    webTitle: "Web & Knowledge",
+    webSub: "History, address & tickets",
+    topbarChat: "AI Tour Guide",
+    topbarCatalog: "Exhibits",
+    exhibitsWord: "exhibits",
+    photosWord: "photos",
+    itemsUnit: "items",
+    welcomeEyebrow: "War Remnants Museum · Ho Chi Minh City",
+    welcomeHeading: "How can I guide your museum visit today?",
+    welcomeDesc:
+      "Ask about artifacts and historical stories across 166 museum exhibits, upload a real photo to identify an artifact, or check opening hours and ticket info.",
+    inputPlaceholder: "Ask about exhibits, historical events, or upload a photo...",
+    footnote: "Tip: Drag & drop or paste (Ctrl+V) a real artifact photo directly here",
+    previewHint: "2-stage vision: reads exhibit placards & matches artifacts",
+    catalogPlaceholder: "Search exhibits, weapons, people, events...",
+    catalogEmpty: "No matching exhibits found.",
+    modeMuseum: "Museum Archive",
+    modeWeb: "Museum Archive · Web",
+    modeVision: "2-Stage Vision",
+    listenBtn: "Listen",
+    stopBtn: "Stop",
+    statusVision: "Analyzing photo and matching museum exhibits...",
+    statusText: "Searching museum archives...",
+    refExhibits: "Referenced Exhibits",
+    refWeb: "Web Sources",
+    defaultImgPrompt: "Please identify the artifact in this photo and explain it to me",
+    modalClose: "Close",
+    modalAsk: "Ask the guide about this exhibit",
+    settingsTitle: "Gemini API Settings",
+    saveSettings: "Save settings",
+    apiReady: (m) => `Gemini ready (${m})`,
+    apiMissing: "Gemini API Key missing",
+    askExhibitPrompt: (ex) =>
+      `Please explain the exhibit "${ex.title_en || ex.title_vi}" (ID ${ex.id} on ${ex.floor_en}) in detail.`,
+    suggestions: [
+      {
+        kicker: "2nd Floor · Weapons",
+        text: "Key military weapons displayed on the 2nd Floor",
+        q: "What notable military weapons are displayed on the 2nd Floor?",
+      },
+      {
+        kicker: "1st Floor · Archive",
+        text: "Agent Orange Aftermath exhibition & key statistics",
+        q: "Tell me about the Agent Orange Aftermath exhibition on the 1st Floor and its key statistics.",
+      },
+      {
+        kicker: "Exhibition · Requiem",
+        text: "Story and meaning of the Requiem photo collection",
+        q: "Who organized the Requiem photo exhibition and what is its significance?",
+      },
+      {
+        kicker: "Visitor Info · Web",
+        text: "Current address, opening hours & ticket prices",
+        q: "What are the current address, opening hours, and ticket prices for the War Remnants Museum?",
+      },
+      {
+        kicker: "Itinerary",
+        text: "Suggested 2-hour tour route across all floors",
+        q: "Suggest a 2-hour tour itinerary covering the main floors of the museum.",
+      },
+      {
+        kicker: "2nd Floor · History",
+        text: "The 1954 Geneva Agreements & Law 10/59 exhibits",
+        q: "Tell me about the 1954 Geneva Agreements and Law 10/59 exhibits.",
+      },
+    ],
+  },
+};
+
 const state = {
   floor: "all",
   floorLabel: "Tất cả khu vực",
   view: "chat",
+  uiLang: "vi",
   history: [],
   pendingImageFile: null,
   pendingImageUrl: null,
   isSending: false,
   stats: null,
+  lastHealth: null,
   currentExhibitDetail: null,
   speakingBtn: null,
 };
+
+function t() {
+  return I18N[state.uiLang] || I18N.vi;
+}
 
 // DOM refs
 const el = {
   sidebar: document.getElementById("sidebar"),
   sidebarBackdrop: document.getElementById("sidebarBackdrop"),
   menuToggleBtn: document.getElementById("menuToggleBtn"),
+  brandTitle: document.getElementById("brandTitle"),
+  brandSub: document.getElementById("brandSub"),
   newChatBtn: document.getElementById("newChatBtn"),
+  newChatLabel: document.getElementById("newChatLabel"),
   tabChatBtn: document.getElementById("tabChatBtn"),
   tabCatalogBtn: document.getElementById("tabCatalogBtn"),
+  labelAreas: document.getElementById("labelAreas"),
+  labelOptions: document.getElementById("labelOptions"),
+  labelLanguage: document.getElementById("labelLanguage"),
+  labelWebTitle: document.getElementById("labelWebTitle"),
+  labelWebSub: document.getElementById("labelWebSub"),
   floorList: document.getElementById("floorList"),
   languageSelect: document.getElementById("languageSelect"),
   webSearchToggle: document.getElementById("webSearchToggle"),
@@ -36,9 +211,15 @@ const el = {
   catalogView: document.getElementById("catalogView"),
   chatScroll: document.getElementById("chatScroll"),
   welcomeScreen: document.getElementById("welcomeScreen"),
+  welcomeEyebrow: document.getElementById("welcomeEyebrow"),
+  welcomeHeading: document.getElementById("welcomeHeading"),
+  welcomeDesc: document.getElementById("welcomeDesc"),
+  suggestionGrid: document.getElementById("suggestionGrid"),
   messagesList: document.getElementById("messagesList"),
   chatForm: document.getElementById("chatForm"),
   messageInput: document.getElementById("messageInput"),
+  composerFootnote: document.getElementById("composerFootnote"),
+  previewHint: document.getElementById("previewHint"),
   sendBtn: document.getElementById("sendBtn"),
   uploadImgBtn: document.getElementById("uploadImgBtn"),
   cameraImgBtn: document.getElementById("cameraImgBtn"),
@@ -52,6 +233,7 @@ const el = {
   catalogCountLabel: document.getElementById("catalogCountLabel"),
   catalogGrid: document.getElementById("catalogGrid"),
   settingsModal: document.getElementById("settingsModal"),
+  settingsTitle: document.getElementById("settingsTitle"),
   closeSettingsBtn: document.getElementById("closeSettingsBtn"),
   cancelSettingsBtn: document.getElementById("cancelSettingsBtn"),
   saveSettingsBtn: document.getElementById("saveSettingsBtn"),
@@ -68,6 +250,61 @@ const el = {
   exModalContent: document.getElementById("exModalContent"),
   askAboutExBtn: document.getElementById("askAboutExBtn"),
 };
+
+function applyUiLanguage(selectValue) {
+  state.uiLang = selectValue === "en" ? "en" : "vi";
+  document.documentElement.lang = state.uiLang;
+  const L = t();
+  document.title = L.pageTitle;
+  el.brandTitle.textContent = L.brandTitle;
+  el.brandSub.textContent = L.brandSub;
+  el.newChatLabel.textContent = L.newChat;
+  el.tabChatBtn.textContent = L.tabChat;
+  el.tabCatalogBtn.textContent = L.tabCatalog;
+  el.labelAreas.textContent = L.areas;
+  el.labelOptions.textContent = L.options;
+  el.labelLanguage.textContent = L.language;
+  el.labelWebTitle.textContent = L.webTitle;
+  el.labelWebSub.textContent = L.webSub;
+  el.languageSelect.options[0].textContent = L.autoOption;
+  el.welcomeEyebrow.textContent = L.welcomeEyebrow;
+  el.welcomeHeading.textContent = L.welcomeHeading;
+  el.welcomeDesc.textContent = L.welcomeDesc;
+  el.messageInput.placeholder = L.inputPlaceholder;
+  el.composerFootnote.textContent = L.footnote;
+  el.previewHint.textContent = L.previewHint;
+  el.catalogSearchInput.placeholder = L.catalogPlaceholder;
+  el.settingsTitle.textContent = L.settingsTitle;
+  el.cancelSettingsBtn.textContent = L.modalClose;
+  el.saveSettingsBtn.textContent = L.saveSettings;
+  el.closeExModalBtn2.textContent = L.modalClose;
+  el.askAboutExBtn.textContent = L.modalAsk;
+  el.topbarTitle.textContent = state.view === "chat" ? L.topbarChat : L.topbarCatalog;
+
+  // Render localized suggestion chips
+  el.suggestionGrid.innerHTML = "";
+  for (const s of L.suggestions) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "suggestion-chip";
+    btn.innerHTML = `<span class="chip-kicker">${s.kicker}</span><span class="chip-text">${s.text}</span>`;
+    btn.onclick = () => sendMessage(s.q);
+    el.suggestionGrid.appendChild(btn);
+  }
+
+  if (state.stats) {
+    renderFloors(state.stats);
+  } else {
+    state.floorLabel = L.allAreas;
+  }
+  if (state.lastHealth) {
+    updateApiStatus(state.lastHealth.has_api_key, state.lastHealth.model, state.publicMode);
+  }
+  updateTopbarSub();
+  if (state.view === "catalog") {
+    loadCatalog();
+  }
+}
 
 // Lightweight safe Markdown renderer
 function renderMarkdown(md) {
@@ -132,6 +369,7 @@ async function loadHealth() {
     const res = await fetch("/api/health");
     const data = await res.json();
     state.stats = data.stats;
+    state.lastHealth = data;
     state.publicMode = Boolean(data.public_mode);
     updateApiStatus(data.has_api_key, data.model, state.publicMode);
     renderFloors(data.stats);
@@ -143,19 +381,19 @@ async function loadHealth() {
 
 function updateApiStatus(hasKey, model, isPublic = false) {
   if (isPublic) {
-    // Public 24/7 mode: hide API Key settings controls so visitors cannot alter server secrets
     el.openSettingsBtn.parentElement.classList.add("hidden");
     el.topbarSettingsBtn.classList.add("hidden");
     el.apiBanner.classList.add("hidden");
     return;
   }
+  const L = t();
   if (hasKey) {
     el.apiStatusDot.className = "status-dot status-ok";
-    el.apiStatusText.textContent = `Gemini sẵn sàng (${model})`;
+    el.apiStatusText.textContent = L.apiReady(model);
     el.apiBanner.classList.add("hidden");
   } else {
     el.apiStatusDot.className = "status-dot status-warn";
-    el.apiStatusText.textContent = "Chưa nhập Gemini API Key";
+    el.apiStatusText.textContent = L.apiMissing;
     el.apiBanner.classList.remove("hidden");
   }
   if (model && [...el.modelInput.options].some((o) => o.value === model)) {
@@ -164,6 +402,8 @@ function updateApiStatus(hasKey, model, isPublic = false) {
 }
 
 function renderFloors(stats) {
+  const L = t();
+  const isEn = state.uiLang === "en";
   const total = stats.total_exhibits;
   el.floorList.innerHTML = "";
 
@@ -171,18 +411,26 @@ function renderFloors(stats) {
   allBtn.type = "button";
   allBtn.className = `floor-btn ${state.floor === "all" ? "active" : ""}`;
   allBtn.dataset.floor = "all";
-  allBtn.innerHTML = `<span>Tất cả khu vực</span><span class="badge">${total}</span>`;
-  allBtn.onclick = () => selectFloor("all", "Tất cả khu vực");
+  allBtn.innerHTML = `<span>${L.allAreas}</span><span class="badge">${total}</span>`;
+  allBtn.onclick = () => selectFloor("all", L.allAreas);
   el.floorList.appendChild(allBtn);
 
+  if (state.floor === "all") {
+    state.floorLabel = L.allAreas;
+  }
+
   for (const fl of stats.floors) {
+    const label = isEn ? fl.label_en : fl.label_vi;
+    if (state.floor === fl.code) {
+      state.floorLabel = label;
+    }
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `floor-btn ${state.floor === fl.code ? "active" : ""}`;
     btn.dataset.floor = fl.code;
-    btn.title = fl.theme_vi;
-    btn.innerHTML = `<span>${fl.label_vi}</span><span class="badge">${fl.count}</span>`;
-    btn.onclick = () => selectFloor(fl.code, fl.label_vi);
+    btn.title = isEn ? fl.theme_en : fl.theme_vi;
+    btn.innerHTML = `<span>${label}</span><span class="badge">${fl.count}</span>`;
+    btn.onclick = () => selectFloor(fl.code, label);
     el.floorList.appendChild(btn);
   }
 }
@@ -201,20 +449,21 @@ function selectFloor(code, label) {
 }
 
 function updateTopbarSub() {
+  const L = t();
   const total = state.stats ? state.stats.total_exhibits : 166;
   const imgs = state.stats ? state.stats.total_images : 167;
-  el.topbarSub.textContent = `${state.floorLabel} · ${total} tư liệu · ${imgs} ảnh`;
+  el.topbarSub.textContent = `${state.floorLabel} · ${total} ${L.exhibitsWord} · ${imgs} ${L.photosWord}`;
 }
 
 // View switching
 function switchView(view) {
+  const L = t();
   state.view = view;
   el.tabChatBtn.classList.toggle("active", view === "chat");
   el.tabCatalogBtn.classList.toggle("active", view === "catalog");
   el.chatView.classList.toggle("active", view === "chat");
   el.catalogView.classList.toggle("active", view === "catalog");
-  el.topbarTitle.textContent =
-    view === "chat" ? "Hướng dẫn viên ảo" : "Kho hiện vật";
+  el.topbarTitle.textContent = view === "chat" ? L.topbarChat : L.topbarCatalog;
   closeMobileSidebar();
   if (view === "catalog") {
     loadCatalog();
@@ -224,15 +473,17 @@ function switchView(view) {
 // Catalog explorer
 let catalogDebounce = null;
 async function loadCatalog() {
+  const L = t();
+  const isEn = state.uiLang === "en";
   const q = el.catalogSearchInput.value.trim();
   const params = new URLSearchParams({ floor: state.floor, q, limit: "200" });
   const res = await fetch(`/api/exhibits?${params.toString()}`);
   const data = await res.json();
-  el.catalogCountLabel.textContent = `${data.total} mục`;
+  el.catalogCountLabel.textContent = `${data.total} ${L.itemsUnit}`;
 
   el.catalogGrid.innerHTML = "";
   if (!data.items.length) {
-    el.catalogGrid.innerHTML = `<p style="color:var(--text-muted);padding:12px;">Không tìm thấy hiện vật phù hợp.</p>`;
+    el.catalogGrid.innerHTML = `<p style="color:var(--text-muted);padding:12px;">${L.catalogEmpty}</p>`;
     return;
   }
 
@@ -240,11 +491,13 @@ async function loadCatalog() {
     const card = document.createElement("div");
     card.className = "cat-card";
     card.onclick = () => openExhibitModal(item.id);
+    const title = (isEn && item.title_en) ? item.title_en : item.title_vi;
+    const floor = isEn ? item.floor_en : item.floor_vi;
     card.innerHTML = `
-      ${item.image_url ? `<img class="cat-card-img" src="${item.image_url}" alt="${item.title_vi}" loading="lazy" />` : ""}
+      ${item.image_url ? `<img class="cat-card-img" src="${item.image_url}" alt="${title}" loading="lazy" />` : ""}
       <div class="cat-card-body">
-        <div class="cat-card-floor">${item.floor_vi} • ${item.id}</div>
-        <div class="cat-card-title">${item.title_vi}</div>
+        <div class="cat-card-floor">${floor} · ${item.id}</div>
+        <div class="cat-card-title">${title}</div>
         <div class="cat-card-snip">${item.snippet}</div>
       </div>
     `;
@@ -488,6 +741,7 @@ function scrollToBottom() {
 
 // Live-streaming assistant bubble helpers
 function createStreamingAssistantBubble(hasImage) {
+  const L = t();
   const row = document.createElement("div");
   row.className = "msg-row assistant";
 
@@ -503,21 +757,19 @@ function createStreamingAssistantBubble(hasImage) {
 
   const pill = document.createElement("span");
   pill.className = "mode-pill";
-  pill.textContent = hasImage ? "Nhận diện ảnh 2 tầng" : "Tư liệu bảo tàng";
+  pill.textContent = hasImage ? L.modeVision : L.modeMuseum;
   meta.appendChild(pill);
 
   const ttsBtn = document.createElement("button");
   ttsBtn.type = "button";
   ttsBtn.className = "tts-btn hidden";
-  ttsBtn.textContent = "Nghe thuyết minh";
+  ttsBtn.textContent = L.listenBtn;
   meta.appendChild(ttsBtn);
   bubble.appendChild(meta);
 
   const statusLine = document.createElement("div");
   statusLine.style.cssText = "font-size:12px;color:var(--text-muted);margin-bottom:4px;";
-  statusLine.textContent = hasImage
-    ? "Đang phân tích hình ảnh và đối chiếu kho hiện vật..."
-    : "Đang tra cứu tư liệu...";
+  statusLine.textContent = hasImage ? L.statusVision : L.statusText;
 
   const dots = document.createElement("div");
   dots.className = "typing-dots";
@@ -544,20 +796,24 @@ function createStreamingAssistantBubble(hasImage) {
 function finalizeStreamingBubble(ui, fullText, data) {
   ui.statusLine.remove();
   ui.dots.remove();
+  const langKey = data.resolved_language === "en" ? "en" : (data.resolved_language === "vi" ? "vi" : state.uiLang);
+  const L = I18N[langKey] || t();
+  const isEn = langKey === "en";
 
   if (data.mode === "web_grounded") {
     ui.pill.className = "mode-pill web";
-    ui.pill.textContent = "Tư liệu bảo tàng · Web";
+    ui.pill.textContent = L.modeWeb;
   } else if (data.mode === "vision_2stage") {
     ui.pill.className = "mode-pill";
-    ui.pill.textContent = "Nhận diện ảnh 2 tầng";
+    ui.pill.textContent = L.modeVision;
   } else {
     ui.pill.className = "mode-pill";
-    ui.pill.textContent = "Tư liệu bảo tàng";
+    ui.pill.textContent = L.modeMuseum;
   }
 
   ui.body.innerHTML = renderMarkdown(fullText);
   if (fullText) {
+    ui.ttsBtn.textContent = L.listenBtn;
     ui.ttsBtn.classList.remove("hidden");
     ui.ttsBtn.onclick = () => toggleSpeak(fullText, ui.ttsBtn);
   }
@@ -566,7 +822,7 @@ function finalizeStreamingBubble(ui, fullText, data) {
   if (data.exhibits && data.exhibits.length) {
     const srcBlock = document.createElement("div");
     srcBlock.className = "sources-block";
-    srcBlock.innerHTML = `<div class="sources-title">Tư liệu hiện vật tham chiếu</div>`;
+    srcBlock.innerHTML = `<div class="sources-title">${L.refExhibits}</div>`;
     const cardsRow = document.createElement("div");
     cardsRow.className = "exhibit-cards-row";
 
@@ -575,11 +831,13 @@ function finalizeStreamingBubble(ui, fullText, data) {
       btn.type = "button";
       btn.className = "mini-ex-card";
       btn.onclick = () => openExhibitModal(ex.id);
+      const exTitle = (isEn && ex.title_en) ? ex.title_en : ex.title_vi;
+      const exFloor = isEn ? ex.floor_en : ex.floor_vi;
       btn.innerHTML = `
-        ${ex.image_url ? `<img src="${ex.image_url}" alt="${ex.title_vi}" loading="lazy" />` : ""}
+        ${ex.image_url ? `<img src="${ex.image_url}" alt="${exTitle}" loading="lazy" />` : ""}
         <div>
-          <div class="mini-ex-floor">${ex.floor_vi} · ${ex.id}</div>
-          <div class="mini-ex-title">${ex.title_vi}</div>
+          <div class="mini-ex-floor">${exFloor} · ${ex.id}</div>
+          <div class="mini-ex-title">${exTitle}</div>
         </div>
       `;
       cardsRow.appendChild(btn);
@@ -592,7 +850,7 @@ function finalizeStreamingBubble(ui, fullText, data) {
   if (data.web_sources && data.web_sources.length) {
     const webBlock = document.createElement("div");
     webBlock.className = "sources-block";
-    webBlock.innerHTML = `<div class="sources-title">Nguồn thông tin từ Web</div>`;
+    webBlock.innerHTML = `<div class="sources-title">${L.refWeb}</div>`;
     const linksRow = document.createElement("div");
     linksRow.className = "web-links-row";
     for (const src of data.web_sources) {
@@ -791,9 +1049,21 @@ el.askAboutExBtn.onclick = () => {
   const ex = state.currentExhibitDetail;
   closeExhibitModal();
   if (ex) {
-    sendMessage(`Hãy thuyết minh chi tiết cho tôi về hiện vật "${ex.title_vi}" (Mã ${ex.id} ở ${ex.floor_vi}).`);
+    sendMessage(t().askExhibitPrompt(ex));
   }
 };
+
+// Live language switch for the entire UI
+const savedLang = localStorage.getItem("museum_lang");
+if (savedLang && ["auto", "vi", "en"].includes(savedLang)) {
+  el.languageSelect.value = savedLang;
+}
+el.languageSelect.addEventListener("change", () => {
+  const val = el.languageSelect.value;
+  localStorage.setItem("museum_lang", val);
+  applyUiLanguage(val);
+});
+applyUiLanguage(el.languageSelect.value);
 
 el.themeToggleBtn.onclick = () => {
   const isLight = document.body.classList.toggle("light");
@@ -844,9 +1114,7 @@ el.chatForm.addEventListener("submit", (e) => {
   sendMessage();
 });
 
-document.querySelectorAll(".suggestion-chip").forEach((chip) => {
-  chip.addEventListener("click", () => sendMessage(chip.dataset.q));
-});
+// Suggestion chip listeners are attached dynamically inside applyUiLanguage()
 
 el.catalogSearchInput.addEventListener("input", () => {
   clearTimeout(catalogDebounce);

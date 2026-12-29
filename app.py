@@ -98,6 +98,12 @@ def serve_favicon() -> Response:
     return Response(content=FAVICON_SVG, media_type="image/svg+xml")
 
 
+@app.get("/healthz")
+def healthz() -> dict[str, bool]:
+    """Ultra-lightweight health check for Render and UptimeRobot keep-alive pings."""
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
@@ -246,7 +252,7 @@ async def chat_stream_endpoint(
 
 
 @app.post("/api/chat")
-async def chat_endpoint(
+def chat_endpoint(
     request: Request,
     message: str = Form(""),
     history: str = Form("[]"),
@@ -269,7 +275,7 @@ async def chat_endpoint(
 
     image_bytes: bytes | None = None
     if image is not None:
-        image_bytes = await image.read()
+        image_bytes = image.file.read()
         if len(image_bytes) > 15 * 1024 * 1024:
             raise HTTPException(status_code=400, detail="Ảnh vượt quá 15MB. Vui lòng chọn ảnh nhẹ hơn.")
 

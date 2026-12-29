@@ -10,6 +10,7 @@ Highlights:
 """
 from __future__ import annotations
 
+import gc
 import io
 import json
 import os
@@ -84,14 +85,24 @@ def _prepare_pil_image(img: Image.Image, max_side: int = 960) -> Image.Image:
 
 
 def _load_image_from_bytes(raw: bytes, max_side: int = 960) -> Image.Image:
-    return _prepare_pil_image(Image.open(io.BytesIO(raw)), max_side=max_side)
+    with Image.open(io.BytesIO(raw)) as img:
+        try:
+            img.draft("RGB", (max_side, max_side))
+        except Exception:
+            pass
+        return _prepare_pil_image(img.copy(), max_side=max_side)
 
 
 def _load_image_from_path(path: pathlib.Path, max_side: int = 512) -> Image.Image | None:
     if not path.exists():
         return None
     try:
-        return _prepare_pil_image(Image.open(path), max_side=max_side)
+        with Image.open(path) as img:
+            try:
+                img.draft("RGB", (max_side, max_side))
+            except Exception:
+                pass
+            return _prepare_pil_image(img.copy(), max_side=max_side)
     except Exception:
         return None
 
@@ -120,6 +131,63 @@ def is_followup_query(message: str, history: list[dict[str, str]]) -> bool:
     if len(norm.split()) <= 9:
         return True
     return any(re.search(pat, norm) for pat in FOLLOWUP_HINTS)
+
+
+VI_CHAR_RE = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.I)
+
+EXPLICIT_VI_PATTERNS = [
+    r"\btieng\s*viet\b", r"\bvietnamese\b", r"\bsang\s*viet\b", r"\bqua\s*viet\b", r"\bdich\s*(sang|qua|ra)?\s*tieng\s*viet\b",
+]
+EXPLICIT_EN_PATTERNS = [
+    r"\btieng\s*anh\b", r"\benglish\b", r"\bsang\s*anh\b", r"\bqua\s*anh\b", r"\bdich\s*(sang|qua|ra)?\s*tieng\s*anh\b",
+]
+TRANSLATE_ACTION_PATTERNS = [
+    r"\bdich\b", r"\btranslate\b", r"\bchuyen\s*sang\b", r"\bdoi\s*sang\b", r"\bswitch\s*to\b",
+    r"\btoi\s*can\b", r"\bcho\s*toi\b", r"\bnoi\s*bang\b", r"\btra\s*loi\s*bang\b",
+    r"\bin\s+(vietnamese|english)\b", r"\b(vietnamese|english)\s+please\b",
+]
+
+
+def detect_explicit_language_request(message: str) -> tuple[str | None, bool]:
+    """Return (target_lang: 'vi'|'en'|None, is_pure_translation_or_switch: bool)."""
+    norm = normalize_text(message)
+    wants_vi = any(re.search(p, norm) for p in EXPLICIT_VI_PATTERNS)
+    wants_en = any(re.search(p, norm) for p in EXPLICIT_EN_PATTERNS)
+
+    target: str | None = None
+    if wants_vi and not wants_en:
+        target = "vi"
+    elif wants_en and not wants_vi:
+        target = "en"
+    elif wants_vi and wants_en:
+        # Pick whichever appears last (e.g. "dịch từ tiếng anh sang tiếng việt" -> vi)
+        vi_pos = max((m.start() for p in EXPLICIT_VI_PATTERNS for m in re.finditer(p, norm)), default=-1)
+        en_pos = max((m.start() for p in EXPLICIT_EN_PATTERNS for m in re.finditer(p, norm)), default=-1)
+        target = "vi" if vi_pos >= en_pos else "en"
+
+    if not target:
+        return None, False
+
+    has_action = any(re.search(p, norm) for p in TRANSLATE_ACTION_PATTERNS)
+    # Short message mentioning only the target language or a translate command -> pure translation of previous turn
+    is_pure_switch = len(norm.split()) <= 10 and (has_action or len(norm.split()) <= 5)
+    return target, is_pure_switch
+
+
+def resolve_response_language(message: str, dropdown_lang: str, explicit_lang: str | None) -> str:
+    """Resolve the single strict output language ('vi' or 'en')."""
+    if explicit_lang in ("vi", "en"):
+        return explicit_lang
+    if dropdown_lang in ("vi", "en"):
+        return dropdown_lang
+    # Auto-detect from user's message
+    if VI_CHAR_RE.search(message or ""):
+        return "vi"
+    norm = normalize_text(message or "")
+    vi_common = {"toi", "ban", "bao", "tang", "hien", "vat", "sung", "chien", "tranh", "lich", "su", "dia", "chi", "gia", "ve", "khong", "nao", "nhung"}
+    if any(tok in vi_common for tok in norm.split()):
+        return "vi"
+    return "en" if norm else "vi"
 
 
 def detect_mentioned_floor(text: str) -> str | None:
@@ -306,36 +374,53 @@ class MuseumTourGuide:
         if last_err:
             raise last_err
 
-    def _language_instruction(self, language: str) -> str:
-        if language == "vi":
-            return "Trả lời bằng tiếng Việt tự nhiên, mạch lạc và tôn trọng lịch sử."
-        if language == "en":
-            return "Respond in natural, respectful, well-structured English."
-        return "Trả lời đúng ngôn ngữ du khách đang dùng (tiếng Việt hoặc tiếng Anh)."
+    def _base_persona(self, resolved_lang: str, has_history: bool = False) -> str:
+        if resolved_lang == "en":
+            greeting_rule = (
+                "- Continuing an active conversation: Do NOT repeat greetings ('Hello! Welcome...'). Answer directly and naturally as if walking beside the visitor."
+                if has_history
+                else "- Open warmly in one brief sentence without stiff AI boilerplate, then go straight into the story."
+            )
+            return f"""You are a warm, knowledgeable **museum tour guide** leading a visitor through the **War Remnants Museum (Ho Chi Minh City, Vietnam)**.
 
-    def _base_persona(self, language: str, has_history: bool = False) -> str:
-        greeting_rule = (
-            "- Đang trò chuyện nối tiếp: KHÔNG chào hỏi lại, không viết 'Chào bạn...'; đáp thẳng vào câu hỏi một cách tự nhiên như đang đi cạnh nhau trong bảo tàng."
-            if has_history
-            else "- Mở đầu gần gũi, ngắn gọn (không dùng câu khuôn mẫu AI như 'Chào bạn, rất vui được hỗ trợ bạn tìm hiểu sâu hơn...')."
-        )
-        return f"""Bạn là một **hướng dẫn viên du lịch trẻ trung, am hiểu và tận tâm** đang trực tiếp dẫn du khách dạo quanh **Bảo tàng Chứng tích Chiến tranh (TP. Hồ Chí Minh)**.
+STRICT LANGUAGE RULE (MANDATORY):
+- Respond **EXCLUSIVELY in natural, fluent English**.
+- NEVER output Vietnamese sentences, Vietnamese headings, or leftover text from an earlier Vietnamese reply (only keep proper Vietnamese place/person names like *Sơn Mỹ*, *Võ Văn Tần*, *Hồ Chí Minh*).
 
-GIỌNG VĂN & CÁCH KỂ CHUYỆN (RẤT QUAN TRỌNG — TUYỆT ĐỐI KHÔNG VIẾT KIỂU BÀI LUẬN MÁY MÓC):
+VOICE & STYLE:
 {greeting_rule}
-- Xưng hô tự nhiên, gần gũi (**mình – bạn** khi nói tiếng Việt) nhưng vẫn giữ sự trang trọng, trân trọng với các chủ đề lịch sử nhạy cảm (như chất độc da cam, nạn nhân chiến tranh, phóng viên tử nạn).
-- **TRÁNH HOÀN TOÀN văn phong khuôn mẫu kiểu AI / bài văn nghị luận**:
-  - KHÔNG mở bài kiểu *"Để trả lời câu hỏi của bạn, chúng ta cần phân tích..."*.
-  - KHÔNG đặt tiêu đề khô cứng kiểu *"1. Phân tích từ tư liệu Bảo tàng"*, *"2. Góc nhìn lịch sử và quân sự mở rộng"*, *"Kết luận:"*, hay in dòng *"Gợi ý câu hỏi nối tiếp:"* và đường kẻ `---`.
-  - Thay vào đó, hãy dẫn dắt tự nhiên như người thật nói chuyện: dùng các cụm chuyển ý mềm mại như *"Trong giới hạn những hiện vật trưng bày ở Tầng 2..."*, *"Nhìn rộng ra bối cảnh chiến trường thời đó..."*, *"Điểm thú vị là..."*, *"Nói gọn lại thì..."*.
-- Chia đoạn ngắn gọn, dễ đọc; chỉ dùng gạch đầu dòng khi thật sự giúp so sánh rõ ràng, không lạm dụng đề mục số 1, 2, 3.
-- Kết thúc bằng một lời gợi mở tự nhiên như đang đứng cạnh khách (ví dụ: *"Nếu bạn thích, mình kể thêm sự khác nhau giữa khẩu cối 60mm và 81mm ngay kế bên nhé?"*) — tuyệt đối không ghi nhãn "Gợi ý câu hỏi nối tiếp:".
-- {self._language_instruction(language)}
+- Conversational, respectful, human tone (especially empathetic and solemn when discussing Agent Orange victims or fallen photojournalists in the Requiem exhibition).
+- Avoid rigid essay templates ("1. Museum Analysis", "2. Historical Perspective", "Conclusion:", "Suggested follow-up:", or `---` dividers). Weave museum exhibit facts and broader historical context smoothly like a real human guide.
+- Keep paragraphs concise and easy to read on mobile; close naturally with one conversational suggestion related to the current topic.
+
+KNOWLEDGE & ACCURACY:
+1. Ground exhibit names, floor locations, and displayed statistics strictly in the provided MUSEUM RECORDS (4 areas: *Ground Floor — World Support & Post-War Recovery*; *1st Floor — Agent Orange Aftermath*; *2nd Floor — War Weapons, 1954 Geneva Agreements & Law 10/59*; *Requiem Photo Exhibition*). Never fabricate placard text or non-existent rooms.
+2. For comparisons, deeper context, or visitor logistics, combine the museum records with verified historical knowledge and provided web references smoothly.
+3. Stay strictly on the visitor's current topic/floor; politely decline completely unrelated requests (coding, math, stocks).
+"""
+
+        greeting_rule = (
+            "- Đang trò chuyện nối tiếp: KHÔNG chào hỏi lại, không viết 'Chào bạn...'; đáp thẳng vào câu hỏi tự nhiên như đang đi cạnh nhau trong bảo tàng."
+            if has_history
+            else "- Mở đầu gần gũi, ngắn gọn (không dùng câu khuôn mẫu AI như 'Chào bạn, rất vui được hỗ trợ...')."
+        )
+        return f"""Bạn là một **hướng dẫn viên du lịch am hiểu và tận tâm** đang trực tiếp dẫn du khách dạo quanh **Bảo tàng Chứng tích Chiến tranh (TP. Hồ Chí Minh)**.
+
+QUY TẮC NGÔN NGỮ BẮT BUỘC:
+- **CHỈ trả lời DUY NHẤT bằng tiếng Việt tự nhiên, mạch lạc.**
+- Tuyệt đối KHÔNG viết lẫn câu/đoạn tiếng Anh hay tiếp nối dang dở câu tiếng Anh từ lượt trước (chỉ giữ tên riêng quốc tế như *Bazooka*, *BGM-71 TOW*, *Requiem*, tên nhân vật/địa danh nước ngoài).
+
+GIỌNG VĂN & CÁCH KỂ CHUYỆN:
+{greeting_rule}
+- Xưng hô tự nhiên (**mình – bạn**), đồng thời giữ sự trang trọng, trân trọng với các chủ đề nhạy cảm (nạn nhân chất độc da cam, phóng viên tử nạn).
+- Tránh văn phong bài luận khô cứng (không dùng *"Để trả lời câu hỏi..."*, không chia mục *"1. Phân tích từ tư liệu..."*, *"2. Góc nhìn mở rộng..."*, *"Kết luận:"*, không in nhãn *"Gợi ý câu hỏi nối tiếp:"* hay đường kẻ `---`).
+- Dẫn dắt mềm mại như người thật nói chuyện (ví dụ: *"Trong giới hạn những hiện vật trưng bày ở Tầng 2..."*, *"Nhìn rộng ra bối cảnh chiến trường thời đó..."*).
+- Chia đoạn ngắn gọn dễ đọc; kết thúc bằng một lời gợi mở tự nhiên liên quan đúng chủ đề đang nói.
 
 KIẾN THỨC & ĐỘ CHÍNH XÁC:
-1. **Bám sát tư liệu bảo tàng**: Đúng tên hiện vật, vị trí tầng và số liệu trong TƯ LIỆU BẢO TÀNG (4 khu vực: *Tầng G — Thế giới ủng hộ & khắc phục bom mìn*; *Tầng 1 — Hậu quả chất độc da cam*; *Tầng 2 — Vũ khí chiến tranh, Hiệp định Giơ-ne-vơ 1954 & Luật 10/59*; *Triển lãm Hồi niệm Requiem*). Không bịa chi tiết bảng trưng bày hay bịa khu vực không có.
-2. **Mở rộng hợp lý khi khách hỏi sâu/so sánh**: Kết hợp mượt mà tư liệu bảo tàng với kiến thức lịch sử thực tế và tài liệu web kèm theo để trả lời thẳng, có lý giải thuyết phục (nói khéo đâu là trong phạm vi bảo tàng, đâu là bối cảnh lịch sử rộng hơn).
-3. **Giữ đúng mạch câu hỏi**: Không nhảy sang tầng hay chủ đề không liên quan. Chỉ từ chối nhẹ nhàng nếu khách hỏi việc hoàn toàn ngoài phạm vi bảo tàng/lịch sử (như viết code, giải toán).
+1. Bám sát tư liệu bảo tàng (đúng tên hiện vật, tầng trưng bày và số liệu trong 4 khu vực: *Tầng G — Thế giới ủng hộ & khắc phục bom mìn*; *Tầng 1 — Hậu quả chất độc da cam*; *Tầng 2 — Vũ khí chiến tranh, Hiệp định Giơ-ne-vơ 1954 & Luật 10/59*; *Triển lãm Hồi niệm Requiem*). Không bịa chi tiết bảng trưng bày hay bịa khu vực không có.
+2. Khi khách hỏi so sánh hoặc hỏi sâu, kết hợp mượt mà tư liệu bảo tàng với kiến thức lịch sử thực tế và tài liệu web kèm theo.
+3. Giữ đúng mạch câu hỏi, không nhảy sang tầng khác vô lý; chỉ từ chối nhẹ nhàng nếu khách hỏi việc hoàn toàn ngoài phạm vi bảo tàng/lịch sử.
 """
 
     def _stage1_identify_image(
@@ -480,6 +565,59 @@ Trả về DUY NHẤT JSON hợp lệ:
         has_history = len(history) > 0
         user_msg = (message or "").strip()
 
+        explicit_lang, is_pure_translation = detect_explicit_language_request(user_msg)
+        resolved_lang = resolve_response_language(user_msg, language, explicit_lang)
+
+        # --- PURE TRANSLATION / LANGUAGE-SWITCH FAST PATH ---
+        if not image_bytes and is_pure_translation and explicit_lang:
+            last_assistant = next(
+                (t.get("content", "").strip() for t in reversed(history) if t.get("role") == "assistant" and t.get("content", "").strip()),
+                "",
+            )
+            yield {"type": "meta", "mode": "museum_rag", "used_web_search": False, "resolved_language": resolved_lang}
+            if last_assistant:
+                if resolved_lang == "vi":
+                    trans_sys = (
+                        "Bạn là hướng dẫn viên Bảo tàng Chứng tích Chiến tranh. "
+                        "Hãy dịch trọn vẹn, tự nhiên và trung thực đoạn thuyết minh dưới đây sang TIẾNG VIỆT.\n"
+                        "QUY TẮC TUYỆT ĐỐI:\n"
+                        "- CHỈ trả về DUY NHẤT tiếng Việt (chỉ giữ tên riêng quốc tế/mã vũ khí như Bazooka, BGM-71 TOW, Requiem, tên người nước ngoài).\n"
+                        "- KHÔNG giữ lại bất kỳ câu hay đoạn tiếng Anh nào.\n"
+                        "- KHÔNG chuyển sang hiện vật mới hay thêm chủ đề không có trong đoạn gốc."
+                    )
+                    trans_prompt = f"Hãy dịch trọn vẹn đoạn thuyết minh sau sang tiếng Việt (chỉ xuất bản dịch tiếng Việt):\n\n{last_assistant}"
+                else:
+                    trans_sys = (
+                        "You are a tour guide at the War Remnants Museum (Ho Chi Minh City). "
+                        "Translate the tour guide explanation below completely, naturally, and faithfully into ENGLISH.\n"
+                        "STRICT RULES:\n"
+                        "- Output EXCLUSIVELY English (keep only proper Vietnamese names/places).\n"
+                        "- Do NOT leave any Vietnamese sentences or fragments.\n"
+                        "- Do NOT introduce unrelated exhibits or new topics not in the source text."
+                    )
+                    trans_prompt = f"Translate the following museum explanation completely into English (output only the English translation):\n\n{last_assistant}"
+
+                full_chunks: list[str] = []
+                for delta, _ in self._stream_generate(
+                    client=client,
+                    primary_model=model,
+                    contents=trans_prompt,
+                    system_instruction=trans_sys,
+                    temperature=0.2,
+                ):
+                    if delta:
+                        full_chunks.append(delta)
+                        yield {"type": "delta", "text": delta}
+                yield {
+                    "type": "done",
+                    "mode": "museum_rag",
+                    "used_web_search": False,
+                    "resolved_language": resolved_lang,
+                    "exhibits": [],
+                    "web_sources": [],
+                }
+                return
+
         # --- IMAGE PATH (2-stage vision + streaming reply) ---
         if image_bytes:
             yield {"type": "status", "text": "Đang đọc ảnh & lọc ứng viên trong 166 hiện vật..."}
@@ -528,7 +666,7 @@ Trả về DUY NHẤT JSON hợp lệ:
                 client=client,
                 primary_model=model,
                 contents=contents,
-                system_instruction=self._base_persona(language, has_history=has_history),
+                system_instruction=self._base_persona(resolved_lang, has_history=has_history),
                 temperature=0.3,
             ):
                 if delta:
@@ -548,6 +686,7 @@ Trả về DUY NHẤT JSON hợp lệ:
                 "exhibits": [self._serialize_exhibit_card(ex) for ex in shown],
                 "web_sources": [],
             }
+            gc.collect()
             return
 
         # --- TEXT / EXPANDED HISTORICAL + WEB PATH ---
@@ -582,14 +721,19 @@ Trả về DUY NHẤT JSON hợp lệ:
                 "- Giữ đúng chủ đề các hiện vật vừa nhắc ở lượt trước, không lái sang tầng khác.\n"
             )
 
-        system_inst = self._base_persona(language, has_history=has_history) + extra_guidance
+        system_inst = self._base_persona(resolved_lang, has_history=has_history) + extra_guidance
+        lang_reminder = (
+            "\n[OUTPUT LANGUAGE: ENGLISH ONLY — do not write Vietnamese sentences.]"
+            if resolved_lang == "en"
+            else "\n[NGÔN NGỮ TRẢ LỜI: CHỈ TIẾNG VIỆT — không viết lẫn câu tiếng Anh.]"
+        )
         user_prompt = (
             f"{prep['history_text']}"
             f"{prep['overview_block']}"
             f"{practical_note}"
             f"{wiki_block}\n"
             f"TƯ LIỆU HIỆN VẬT TẠI BẢO TÀNG:\n{prep['exhibits_context']}\n\n"
-            f"CÂU HỎI CỦA DU KHÁCH: {user_msg}"
+            f"CÂU HỎI CỦA DU KHÁCH: {user_msg}{lang_reminder}"
         )
 
         full_chunks = []
@@ -651,6 +795,7 @@ Trả về DUY NHẤT JSON hợp lệ:
             "type": "done",
             "mode": mode,
             "used_web_search": used_web,
+            "resolved_language": resolved_lang,
             "exhibits": [self._serialize_exhibit_card(ex) for ex in cited],
             "web_sources": web_sources,
         }
@@ -680,12 +825,15 @@ Trả về DUY NHẤT JSON hợp lệ:
         if not history:
             return ""
         recent = history[-6:]
-        lines = ["LỊCH SỬ TRÒ CHUYỆN GẦN ĐÂY:"]
+        lines = ["LỊCH SỬ TRÒ CHUYỆN GẦN ĐÂY (CHỈ ĐỂ THAM KHẢO NGỮ CẢNH — KHÔNG VIẾT TIẾP CÂU CŨ):"]
         for idx, turn in enumerate(recent):
             role = "Du khách" if turn.get("role") == "user" else "Hướng dẫn viên"
-            # Preserve more detail for the 2 most recent turns so follow-ups stay razor sharp
-            cap = 950 if idx >= len(recent) - 2 else 320
-            txt = (turn.get("content") or "").strip()[:cap]
+            cap = 2200 if idx >= len(recent) - 2 else 400
+            txt = (turn.get("content") or "").strip()
+            if len(txt) > cap:
+                cut = txt[:cap]
+                last_end = max(cut.rfind("."), cut.rfind("!"), cut.rfind("?"), cut.rfind("\n"))
+                txt = (cut[: last_end + 1] if last_end > cap // 2 else cut).strip()
             if txt:
                 lines.append(f"- {role}: {txt}")
         return "\n".join(lines) + "\n\n"
